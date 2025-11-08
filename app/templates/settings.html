@@ -1,0 +1,123 @@
+{% extends "layout.html" %}
+
+{% block title %}Configuración - Series Downloader{% endblock %}
+
+{% block content %}
+<div class="settings-container">
+    <div class="card">
+        <div class="card-header">
+            <h2>⚙️ Configuración General</h2>
+            {% if request.args.get('saved') %}
+            <div class="alert alert-success">
+                ✅ Configuración guardada exitosamente
+            </div>
+            {% endif %}
+        </div>
+        
+        <div class="card-body">
+            <form method="POST" class="settings-form">
+                <div class="form-grid">
+                    <!-- Serie -->
+                    <div class="form-group">
+                        <label for="serie_nombre">Nombre de la Serie *</label>
+                        <input type="text" id="serie_nombre" name="serie_nombre" 
+                               value="{{ config.serie_nombre }}" required>
+                        <small>Nombre exacto como aparece en el M3U</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="serie_tmdb">Nombre en TMDB</label>
+                        <input type="text" id="serie_tmdb" name="serie_tmdb" 
+                               value="{{ config.serie_tmdb }}">
+                        <small>Para búsqueda en The Movie Database</small>
+                    </div>
+
+                    <!-- URLs y APIs -->
+                    <div class="form-group full-width">
+                        <label for="m3u_url">URL M3U *</label>
+                        <input type="url" id="m3u_url" name="m3u_url" 
+                               value="{{ config.m3u_url }}" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="api_key_tmdb">API Key TMDB</label>
+                        <input type="password" id="api_key_tmdb" name="api_key_tmdb" 
+                               value="{{ config.api_key_tmdb }}">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="tmdb_lang">Idioma TMDB</label>
+                        <select id="tmdb_lang" name="tmdb_lang">
+                            <option value="es-MX" {% if config.tmdb_lang == 'es-MX' %}selected{% endif %}>Español Latino</option>
+                            <option value="es-ES" {% if config.tmdb_lang == 'es-ES' %}selected{% endif %}>Español España</option>
+                            <option value="en-US" {% if config.tmdb_lang == 'en-US' %}selected{% endif %}>Inglés</option>
+                        </select>
+                    </div>
+
+                    <!-- Rutas -->
+                    <div class="form-group full-width">
+                        <label for="ruta_descarga">Ruta de Descarga *</label>
+                        <input type="text" id="ruta_descarga" name="ruta_descarga" 
+                               value="{{ config.ruta_descarga }}" required>
+                        <small>Ruta base donde se guardarán las series</small>
+                    </div>
+
+                    <div class="form-group full-width">
+                        <label for="destino_alternativo">Destino Alternativo</label>
+                        <input type="text" id="destino_alternativo" name="destino_alternativo" 
+                               value="{{ config.destino_alternativo }}">
+                        <small>Ruta adicional para copias de seguridad (opcional)</small>
+                    </div>
+
+                    <!-- Opciones -->
+                    <div class="form-group full-width">
+                        <label class="checkbox-label">
+                            <input type="checkbox" name="usar_tmdb" {% if config.usar_tmdb %}checked{% endif %}>
+                            <span class="checkmark"></span>
+                            Usar TMDB para metadatos
+                        </label>
+                        <small>Obtener títulos de episodios desde The Movie Database</small>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary btn-large">
+                        💾 Guardar Configuración
+                    </button>
+                    <a href="{{ url_for('index') }}" class="btn btn-secondary">
+                        ← Volver al Inicio
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Información del Sistema -->
+    <div class="card">
+        <div class="card-header">
+            <h2>🔍 Información del Sistema</h2>
+        </div>
+        <div class="card-body">
+            <div class="system-info">
+                <div class="info-item">
+                    <span class="info-label">Rutas Montadas:</span>
+                    <div class="info-value">
+                        <code>/volume3/NAS WDFALL/Series WDFALL</code><br>
+                        <code>/volumeUSB1/usbshare1-2/Series 2.0</code><br>
+                        <code>/volumeUSB2/usbshare2-2/SERIES</code><br>
+                        <code>/volume2/SGT/Series_3.0</code>
+                    </div>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">Puerto:</span>
+                    <span class="info-value">6010</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">Config Path:</span>
+                    <span class="info-value">{{ config_path }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

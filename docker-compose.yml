@@ -1,0 +1,25 @@
+version: '3.9'
+
+services:
+  series-downloader:
+    image: python:3.11-slim
+    container_name: series-downloader
+    working_dir: /app
+    command: >
+      sh -c "
+      apt-get update &&
+      apt-get install -y wget &&
+      pip install flask requests &&
+      python main.py
+      "
+    ports:
+      - "6010:6010"
+    volumes:
+      - /volume1/docker/descargar_series_web/app:/app:rw
+      - "/volume3/NAS WDFALL/Series WDFALL:/volume3/NAS WDFALL/Series WDFALL:rw"
+      - "/volumeUSB1/usbshare1-2/Series 2.0:/volumeUSB1/usbshare1-2/Series 2.0:rw"
+      - "/volumeUSB2/usbshare2-2/SERIES:/volumeUSB2/usbshare2-2/SERIES:rw"
+      - "/volume2/SGT/Series_3.0:/volume2/SGT/Series_3.0:rw"
+    restart: unless-stopped
+    environment:
+      - TZ=America/Lima

@@ -1,0 +1,89 @@
+{% extends "layout.html" %}
+
+{% block title %}Inicio - Series Downloader{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <!-- Tarjeta de Estado -->
+    <div class="card status-card">
+        <div class="card-header">
+            <h2>📊 Estado del Sistema</h2>
+        </div>
+        <div class="card-body">
+            <div class="status-grid">
+                <div class="status-item">
+                    <span class="status-label">Servicio</span>
+                    <span class="status-value online">● En línea</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">Puerto</span>
+                    <span class="status-value">6010</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">Serie Activa</span>
+                    <span class="status-value">{{ config.serie_nombre }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Panel de Control -->
+    <div class="card control-card">
+        <div class="card-header">
+            <h2>🎯 Control de Descargas</h2>
+        </div>
+        <div class="card-body">
+            <div class="control-info">
+                <p>Serie: <strong>{{ config.serie_nombre }}</strong></p>
+                <p>Destino: <code>{{ config.ruta_descarga }}</code></p>
+            </div>
+            
+            <button id="start-download" class="btn btn-primary btn-large">
+                <span class="btn-icon">🚀</span>
+                Iniciar Descarga
+            </button>
+
+            <div class="progress-section" id="progress-section" style="display: none;">
+                <div class="progress-header">
+                    <span>Progreso de Descarga</span>
+                    <span id="progress-percent">0%</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progress-fill"></div>
+                </div>
+                <div class="progress-details">
+                    <div id="current-file">Preparando descarga...</div>
+                    <div class="progress-stats">
+                        <span id="download-status">Esperando...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Logs en Tiempo Real -->
+    <div class="card logs-card">
+        <div class="card-header">
+            <h2>📝 Logs de Actividad</h2>
+            <button id="clear-logs" class="btn btn-secondary btn-small">Limpiar</button>
+        </div>
+        <div class="card-body">
+            <div class="logs-container">
+                <pre id="logs-content" class="logs-content">Sistema inicializado. Listo para descargar.</pre>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de Confirmación -->
+<div id="confirm-modal" class="modal">
+    <div class="modal-content">
+        <h3>⚠️ Confirmar Descarga</h3>
+        <p>¿Estás seguro de que quieres iniciar la descarga de <strong>{{ config.serie_nombre }}</strong>?</p>
+        <div class="modal-actions">
+            <button id="confirm-cancel" class="btn btn-secondary">Cancelar</button>
+            <button id="confirm-start" class="btn btn-primary">Iniciar Descarga</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
