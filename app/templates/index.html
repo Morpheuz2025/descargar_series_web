@@ -23,6 +23,12 @@
                     <span class="status-label">Serie Activa</span>
                     <span class="status-value">{{ config.serie_nombre }}</span>
                 </div>
+                {% if config.episode_group_name and config.episode_group_name != 'Default' %}
+                <div class="status-item">
+                    <span class="status-label">Orden</span>
+                    <span class="status-value">{{ config.episode_group_name }}</span>
+                </div>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -33,15 +39,29 @@
             <h2>🎯 Control de Descargas</h2>
         </div>
         <div class="card-body">
-            <div class="control-info">
-                <p>Serie: <strong>{{ config.serie_nombre }}</strong></p>
-                <p>Destino: <code>{{ config.ruta_descarga }}</code></p>
+            <div class="control-info-with-poster">
+                {% if config.tmdb_poster %}
+                <div class="control-poster">
+                    <img src="https://image.tmdb.org/t/p/w300{{ config.tmdb_poster }}" 
+                         alt="{{ config.serie_nombre }}" 
+                         class="control-poster-img">
+                </div>
+                {% endif %}
+                <div class="control-details">
+                    <div class="control-info">
+                        <p><strong>Serie:</strong> {{ config.serie_nombre }}</p>
+                        <p><strong>Destino:</strong> <code>{{ config.ruta_descarga }}</code></p>
+                        {% if config.episode_group_name and config.episode_group_name != 'Default' %}
+                        <p><strong>Orden de episodios:</strong> {{ config.episode_group_name }}</p>
+                        {% endif %}
+                    </div>
+                    
+                    <button id="start-download" class="btn btn-primary btn-large">
+                        <span class="btn-icon">🚀</span>
+                        Iniciar Descarga
+                    </button>
+                </div>
             </div>
-            
-            <button id="start-download" class="btn btn-primary btn-large">
-                <span class="btn-icon">🚀</span>
-                Iniciar Descarga
-            </button>
 
             <div class="progress-section" id="progress-section" style="display: none;">
                 <div class="progress-header">
@@ -80,10 +100,66 @@
     <div class="modal-content">
         <h3>⚠️ Confirmar Descarga</h3>
         <p>¿Estás seguro de que quieres iniciar la descarga de <strong>{{ config.serie_nombre }}</strong>?</p>
+        {% if config.episode_group_name and config.episode_group_name != 'Default' %}
+        <p class="modal-note">Orden: <em>{{ config.episode_group_name }}</em></p>
+        {% endif %}
         <div class="modal-actions">
             <button id="confirm-cancel" class="btn btn-secondary">Cancelar</button>
             <button id="confirm-start" class="btn btn-primary">Iniciar Descarga</button>
         </div>
     </div>
 </div>
+
+<style>
+.control-info-with-poster {
+    display: flex;
+    gap: 2rem;
+    align-items: flex-start;
+}
+
+.control-poster {
+    flex-shrink: 0;
+    width: 150px;
+}
+
+.control-poster-img {
+    width: 100%;
+    border-radius: 0.5rem;
+    box-shadow: 0 4px 12px var(--shadow);
+}
+
+.control-details {
+    flex: 1;
+}
+
+.control-info {
+    margin-bottom: 1.5rem;
+}
+
+.control-info p {
+    margin: 0.5rem 0;
+    color: var(--text-muted);
+}
+
+.control-info strong {
+    color: var(--text);
+}
+
+.modal-note {
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
+    color: var(--text-muted);
+}
+
+@media (max-width: 768px) {
+    .control-info-with-poster {
+        flex-direction: column;
+        text-align: center;
+    }
+    
+    .control-poster {
+        margin: 0 auto;
+    }
+}
+</style>
 {% endblock %}

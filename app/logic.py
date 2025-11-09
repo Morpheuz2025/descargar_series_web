@@ -115,21 +115,20 @@ class DescargadorSeries:
                 return True
         return False
     
-    def find_tmdb_series_id(self):
-        """Buscar ID de serie en TMDB usando API directa"""
-        if not self.config.get('usar_tmdb') or not self.config.get('api_key_tmdb'):
-            logger.info("TMDB deshabilitado o sin API key")
-            return None
+    def search_tmdb_series(self, query):
+        """Buscar series en TMDB y devolver múltiples resultados"""
+        if not self.config.get('api_key_tmdb'):
+            return []
             
         try:
             params = {
                 "api_key": self.config['api_key_tmdb'],
-                "query": self.config['serie_tmdb'],
+                "query": query,
                 "language": self.config.get('tmdb_lang', 'es-MX'),
                 "page": 1
+                "include_adult": "true"
             }
             
-            logger.info(f"Buscando serie en TMDB: {self.config['serie_tmdb']}")
             response = requests.get(
                 "https://api.themoviedb.org/3/search/tv",
                 params=params,
@@ -138,49 +137,106 @@ class DescargadorSeries:
             
             if response.status_code == 200:
                 data = response.json()
-                results = data.get("results", [])
-                if results:
-                    series_id = results[0]["id"]
-                    series_name = results[0].get("name", "N/A")
-                    logger.info(f"✅ Serie encontrada en TMDB: {series_name} (ID: {series_id})")
-                    return series_id
-                else:
-                    logger.warning("❌ Serie no encontrada en TMDB")
-                    return None
+                results = []
+                for item in data.get("results", [])[:10]:  # Limitar a 10 resultados
+                    results.append({
+                        "id": item["id"],
+                        "name": item.get("name", "N/A"),
+                        "original_name": item.get("original_name", ""),
+                        "first_air_date": item.get("first_air_date", ""),
+                        "overview": item.get("overview", ""),
+                        "poster_path": item.get("poster_path", "")
+                    })
+                return results
             else:
-                logger.error(f"❌ Error TMDB API: {response.status_code}")
-                return None
+                logger.error(f"Error TMDB API: {response.status_code}")
+                return []
                 
         except Exception as e:
-            logger.error(f"❌ Error buscando en TMDB: {e}")
-            return None
+            logger.error(f"Error buscando en TMDB: {e}")
+            return []
     
-    def get_episode_title_tmdb(self, tmdb_cache, series_id, season, episode):
-        """Obtener título del episodio desde TMDB"""
-        if not series_id or not self.config.get('usar_tmdb'):
-            return None
-            
-        key = f"{series_id}-{season}-{episode}"
-        if key in tmdb_cache:
-            return tmdb_cache[key]
+    def get_episode_groups(self, series_id):
+        """Obtener grupos de episodios alternativos disponibles"""
+        if not self.config.get('api_key_tmdb'):
+            return []
             
         try:
-            ep_url = f"https://api.themoviedb.org/3/tv/{series_id}/season/{season}/episode/{episode}"
+            params = {
+                "api_key": self.config['api_key_tmdb']
+            }
+            
+            response = requests.get(
+                f"https://api.themoviedb.org/3/tv/{series_id}/episode_groups",
+                params=params,
+                timeout=15
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                groups = []
+                for group in data.get("results", []):
+                    groups.append({
+                        "id": group["id"],
+                        "name": group.get("name", "Unknown"),
+                        "type": group.get("type", 0),
+                        "description": group.get("description", "")
+                    })
+                return groups
+            return []
+                
+        except Exception as e:
+            logger.error(f"Error obteniendo grupos: {e}")
+            return []
+    
+    def get_episode_title_tmdb(self, tmdb_cache, series_id, season, episode, episode_group_id=None):
+        """Obtener título del episodio desde TMDB con soporte para órdenes alternativos"""
+        if not series_id or not self.config.get('usar_tmdb'):
+            return None
+        
+        # Clave de caché incluye el grupo si existe
+        cache_key = f"{series_id}-{season}-{episode}"
+        if episode_group_id:
+            cache_key = f"{series_id}-{episode_group_id}-{season}-{episode}"
+            
+        if cache_key in tmdb_cache:
+            return tmdb_cache[cache_key]
+            
+        try:
+            # Si hay un grupo alternativo, usarlo
+            if episode_group_id:
+                ep_url = f"https://api.themoviedb.org/3/tv/episode_group/{episode_group_id}"
+            else:
+                ep_url = f"https://api.themoviedb.org/3/tv/{series_id}/season/{season}/episode/{episode}"
+            
             params = {
                 "api_key": self.config['api_key_tmdb'],
                 "language": self.config.get('tmdb_lang', 'es-MX')
             }
             
-            logger.info(f"Obteniendo título TMDB: S{season}E{episode}")
             response = requests.get(ep_url, params=params, timeout=15)
             
             if response.status_code == 200:
                 data = response.json()
-                title = data.get("name")
-                if title:
-                    tmdb_cache[key] = title
-                    self.save_tmdb_cache(tmdb_cache)
-                    logger.info(f"✅ Título obtenido: {title}")
+                
+                # Si es un grupo alternativo, buscar el episodio específico
+                if episode_group_id:
+                    for group in data.get("groups", []):
+                        if group.get("order") == season - 1:  # Los grupos empiezan en 0
+                            for ep in group.get("episodes", []):
+                                if ep.get("order") == episode - 1:
+                                    title = ep.get("name")
+                                    if title:
+                                        tmdb_cache[cache_key] = title
+                                        self.save_tmdb_cache(tmdb_cache)
+                                        return title
+                else:
+                    title = data.get("name")
+                    if title:
+                        tmdb_cache[cache_key] = title
+                        self.save_tmdb_cache(tmdb_cache)
+                        logger.info(f"✅ Título obtenido: {title}")
+                        
                 sleep(0.25)  # Rate limiting
                 return title
             else:
@@ -229,8 +285,9 @@ class DescargadorSeries:
         
         logger.info(f"📥 Procesando {len(entries)} entradas...")
         
-        # Buscar ID de serie en TMDB
-        series_id = self.find_tmdb_series_id() if self.config.get('usar_tmdb') else None
+        # Obtener ID y grupo de episodios
+        series_id = self.config.get('tmdb_id')
+        episode_group_id = self.config.get('episode_group_id')
         
         descargados = 0
         omitidos = 0
@@ -263,7 +320,7 @@ class DescargadorSeries:
             # Obtener título
             title = None
             if series_id:
-                title = self.get_episode_title_tmdb(tmdb_cache, series_id, season, episode)
+                title = self.get_episode_title_tmdb(tmdb_cache, series_id, season, episode, episode_group_id)
             
             if not title:
                 # Fallback: extraer título del nombre del stream

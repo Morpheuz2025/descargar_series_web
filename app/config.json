@@ -1,6 +1,10 @@
 {
     "serie_nombre": "The White Lotus",
     "serie_tmdb": "The White Lotus",
+    "tmdb_id": null,
+    "tmdb_poster": null,
+    "episode_group_id": null,
+    "episode_group_name": "Default",
     "m3u_url": "http://tv.zeuspro.xyz:8080/get.php?username=Mickael&password=0fbfc1d5b527&type=m3u_plus&output=ts",
     "ruta_descarga": "/volume3/NAS WDFALL/Series WDFALL",
     "api_key_tmdb": "fc1b09dec47a55f24ba6fa42dc1f00b0",

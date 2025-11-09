@@ -15,7 +15,7 @@
         </div>
         
         <div class="card-body">
-            <form method="POST" class="settings-form">
+            <form method="POST" class="settings-form" id="settings-form">
                 <div class="form-grid">
                     <!-- Serie -->
                     <div class="form-group">
@@ -26,11 +26,57 @@
                     </div>
 
                     <div class="form-group">
-                        <label for="serie_tmdb">Nombre en TMDB</label>
-                        <input type="text" id="serie_tmdb" name="serie_tmdb" 
-                               value="{{ config.serie_tmdb }}">
-                        <small>Para búsqueda en The Movie Database</small>
+                        <label for="serie_tmdb">Buscar en TMDB</label>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <input type="text" id="serie_tmdb" name="serie_tmdb" 
+                                   value="{{ config.serie_tmdb }}" 
+                                   placeholder="Escribe para buscar...">
+                            <button type="button" id="btn-search-tmdb" class="btn btn-primary btn-small">
+                                🔍 Buscar
+                            </button>
+                        </div>
+                        <small>Buscar la serie en The Movie Database</small>
                     </div>
+
+                    <!-- Resultados de búsqueda TMDB -->
+                    <div class="form-group full-width" id="tmdb-results-container" style="display: none;">
+                        <label>Resultados de búsqueda</label>
+                        <div id="tmdb-results" class="tmdb-results"></div>
+                    </div>
+
+                    <!-- Serie seleccionada con poster -->
+                    <div class="form-group full-width" id="selected-series-container" 
+                         style="display: {% if config.tmdb_id %}flex{% else %}none{% endif %};">
+                        <div class="selected-series">
+                            <div class="series-poster">
+                                <img id="series-poster-img" 
+                                     src="{% if config.tmdb_poster %}https://image.tmdb.org/t/p/w200{{ config.tmdb_poster }}{% endif %}" 
+                                     alt="Poster">
+                            </div>
+                            <div class="series-info">
+                                <h3 id="selected-series-name">{{ config.serie_tmdb }}</h3>
+                                <p id="selected-series-year"></p>
+                                <button type="button" id="btn-change-series" class="btn btn-secondary btn-small">
+                                    Cambiar serie
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Orden de episodios -->
+                    <div class="form-group full-width" id="episode-order-container" 
+                         style="display: {% if config.tmdb_id %}block{% else %}none{% endif %};">
+                        <label for="episode_group_id">Orden de Temporadas/Episodios</label>
+                        <select id="episode_group_id" name="episode_group_id">
+                            <option value="">Orden por defecto (TMDB)</option>
+                        </select>
+                        <small>Selecciona un orden alternativo si está disponible</small>
+                    </div>
+
+                    <!-- Campos ocultos para TMDB -->
+                    <input type="hidden" id="tmdb_id" name="tmdb_id" value="{{ config.tmdb_id or '' }}">
+                    <input type="hidden" id="tmdb_poster" name="tmdb_poster" value="{{ config.tmdb_poster or '' }}">
+                    <input type="hidden" id="episode_group_name" name="episode_group_name" value="{{ config.episode_group_name or 'Default' }}">
 
                     <!-- URLs y APIs -->
                     <div class="form-group full-width">
@@ -112,12 +158,156 @@
                     <span class="info-label">Puerto:</span>
                     <span class="info-value">6010</span>
                 </div>
-                <div class="info-item">
-                    <span class="info-label">Config Path:</span>
-                    <span class="info-value">{{ config_path }}</span>
-                </div>
             </div>
         </div>
     </div>
 </div>
+
+<script>
+// JavaScript para búsqueda de series
+const settingsManager = {
+    async searchSeries() {
+        const query = document.getElementById('serie_tmdb').value.trim();
+        if (!query) {
+            alert('Por favor ingresa un nombre de serie');
+            return;
+        }
+
+        const btn = document.getElementById('btn-search-tmdb');
+        btn.disabled = true;
+        btn.textContent = '🔄 Buscando...';
+
+        try {
+            const response = await fetch('/api/search-series', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ query })
+            });
+
+            const data = await response.json();
+
+            if (data.status === 'success') {
+                this.displayResults(data.results);
+            } else {
+                alert('Error en la búsqueda: ' + data.message);
+            }
+        } catch (error) {
+            alert('Error: ' + error.message);
+        } finally {
+            btn.disabled = false;
+            btn.textContent = '🔍 Buscar';
+        }
+    },
+
+    displayResults(results) {
+        const container = document.getElementById('tmdb-results-container');
+        const resultsDiv = document.getElementById('tmdb-results');
+        
+        if (results.length === 0) {
+            resultsDiv.innerHTML = '<p class="no-results">No se encontraron resultados</p>';
+            container.style.display = 'block';
+            return;
+        }
+
+        resultsDiv.innerHTML = results.map(series => `
+            <div class="tmdb-result-item" onclick="settingsManager.selectSeries(${series.id}, '${series.name.replace(/'/g, "\\'")}', '${series.poster_path || ''}', '${series.first_air_date || ''}')">
+                <div class="result-poster">
+                    ${series.poster_path ? 
+                        `<img src="https://image.tmdb.org/t/p/w92${series.poster_path}" alt="${series.name}">` : 
+                        '<div class="no-poster">📺</div>'}
+                </div>
+                <div class="result-info">
+                    <h4>${series.name}</h4>
+                    <p class="result-year">${series.first_air_date ? series.first_air_date.split('-')[0] : 'N/A'}</p>
+                    <p class="result-overview">${series.overview ? series.overview.substring(0, 100) + '...' : 'Sin descripción'}</p>
+                </div>
+            </div>
+        `).join('');
+
+        container.style.display = 'block';
+    },
+
+    async selectSeries(id, name, poster, first_air_date) {
+        document.getElementById('tmdb_id').value = id;
+        document.getElementById('tmdb_poster').value = poster;
+        document.getElementById('serie_tmdb').value = name;
+
+        // Mostrar serie seleccionada
+        document.getElementById('selected-series-name').textContent = name;
+        document.getElementById('selected-series-year').textContent = first_air_date ? first_air_date.split('-')[0] : '';
+        if (poster) {
+            document.getElementById('series-poster-img').src = `https://image.tmdb.org/t/p/w200${poster}`;
+        }
+        document.getElementById('selected-series-container').style.display = 'flex';
+
+        // Ocultar resultados
+        document.getElementById('tmdb-results-container').style.display = 'none';
+
+        // Cargar órdenes alternativos
+        await this.loadEpisodeGroups(id);
+
+        // Mostrar selector de orden
+        document.getElementById('episode-order-container').style.display = 'block';
+    },
+
+    async loadEpisodeGroups(seriesId) {
+        try {
+            const response = await fetch('/api/get-episode-groups', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ series_id: seriesId })
+            });
+
+            const data = await response.json();
+
+            if (data.status === 'success') {
+                const select = document.getElementById('episode_group_id');
+                select.innerHTML = '<option value="">Orden por defecto (TMDB)</option>';
+
+                data.groups.forEach(group => {
+                    const option = document.createElement('option');
+                    option.value = group.id;
+                    option.textContent = `${group.name} ${group.description ? '- ' + group.description : ''}`;
+                    select.appendChild(option);
+                });
+
+                // Seleccionar el grupo actual si existe
+                const currentGroup = '{{ config.episode_group_id or "" }}';
+                if (currentGroup) {
+                    select.value = currentGroup;
+                }
+            }
+        } catch (error) {
+            console.error('Error cargando grupos:', error);
+        }
+    },
+
+    changeSeries() {
+        document.getElementById('tmdb_id').value = '';
+        document.getElementById('tmdb_poster').value = '';
+        document.getElementById('selected-series-container').style.display = 'none';
+        document.getElementById('episode-order-container').style.display = 'none';
+        document.getElementById('serie_tmdb').focus();
+    }
+};
+
+// Event listeners
+document.getElementById('btn-search-tmdb').addEventListener('click', () => settingsManager.searchSeries());
+document.getElementById('btn-change-series').addEventListener('click', () => settingsManager.changeSeries());
+
+document.getElementById('serie_tmdb').addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        settingsManager.searchSeries();
+    }
+});
+
+// Cargar grupos si ya hay una serie seleccionada
+window.addEventListener('DOMContentLoaded', () => {
+    const tmdbId = document.getElementById('tmdb_id').value;
+    if (tmdbId) {
+        settingsManager.loadEpisodeGroups(tmdbId);
+    }
+});
+</script>
 {% endblock %}

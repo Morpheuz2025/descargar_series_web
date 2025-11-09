@@ -22,6 +22,10 @@ def load_config():
     default_config = {
         "serie_nombre": "The White Lotus",
         "serie_tmdb": "The White Lotus",
+        "tmdb_id": None,
+        "tmdb_poster": None,
+        "episode_group_id": None,
+        "episode_group_name": "Default",
         "m3u_url": "http://tv.zeuspro.xyz:8080/get.php?username=Mickael&password=0fbfc1d5b527&type=m3u_plus&output=ts",
         "ruta_descarga": "/volume3/NAS WDFALL/Series WDFALL",
         "api_key_tmdb": "fc1b09dec47a55f24ba6fa42dc1f00b0",
@@ -53,6 +57,10 @@ def settings():
         config.update({
             "serie_nombre": request.form.get('serie_nombre', '').strip(),
             "serie_tmdb": request.form.get('serie_tmdb', '').strip(),
+            "tmdb_id": request.form.get('tmdb_id') or None,
+            "tmdb_poster": request.form.get('tmdb_poster') or None,
+            "episode_group_id": request.form.get('episode_group_id') or None,
+            "episode_group_name": request.form.get('episode_group_name', 'Default'),
             "m3u_url": request.form.get('m3u_url', '').strip(),
             "ruta_descarga": request.form.get('ruta_descarga', '').strip(),
             "api_key_tmdb": request.form.get('api_key_tmdb', '').strip(),
@@ -66,6 +74,58 @@ def settings():
     
     return render_template('settings.html', config=config)
 
+@app.route('/api/search-series', methods=['POST'])
+def api_search_series():
+    """Buscar series en TMDB"""
+    try:
+        data = request.get_json()
+        query = data.get('query', '').strip()
+        
+        if not query:
+            return jsonify({'status': 'error', 'message': 'Query vacío'}), 400
+        
+        config = load_config()
+        descargador = DescargadorSeries(config)
+        results = descargador.search_tmdb_series(query)
+        
+        return jsonify({
+            'status': 'success',
+            'results': results
+        })
+        
+    except Exception as e:
+        logger.error(f"Error buscando series: {e}")
+        return jsonify({
+            'status': 'error',
+            'message': str(e)
+        }), 500
+
+@app.route('/api/get-episode-groups', methods=['POST'])
+def api_get_episode_groups():
+    """Obtener grupos de episodios alternativos"""
+    try:
+        data = request.get_json()
+        series_id = data.get('series_id')
+        
+        if not series_id:
+            return jsonify({'status': 'error', 'message': 'ID de serie requerido'}), 400
+        
+        config = load_config()
+        descargador = DescargadorSeries(config)
+        groups = descargador.get_episode_groups(series_id)
+        
+        return jsonify({
+            'status': 'success',
+            'groups': groups
+        })
+        
+    except Exception as e:
+        logger.error(f"Error obteniendo grupos: {e}")
+        return jsonify({
+            'status': 'error',
+            'message': str(e)
+        }), 500
+
 @app.route('/api/status')
 def api_status():
     """API para obtener estado actual"""
@@ -76,7 +136,7 @@ def api_status():
 
 @app.route('/api/start-download', methods=['POST'])
 def api_start_download():
-    """Iniciar proceso de descarga"""
+    """Iniciar proceso de descarga - MANTIENE LA LÓGICA ROBUSTA DE V1"""
     try:
         config = load_config()
         descargador = DescargadorSeries(config)
@@ -88,6 +148,7 @@ def api_start_download():
         session['message'] = 'Iniciando descarga...'
         
         # Ejecutar la descarga (esto se puede mejorar con threads)
+        # MANTIENE LA LÓGICA ORIGINAL QUE FUNCIONABA BIEN
         resultado = descargador.ejecutar_descarga()
         
         session['download_status'] = 'completed'
